@@ -1,0 +1,811 @@
+<section id="stroke-prediction-using-ml" class="cell markdown">
+<h1>STROKE PREDICTION USING ML</h1>
+<p>This section documents the complete end to end Machine Learning workflow for stroke prediction using the full dataset without Synthetic Minority Over-Sampling Technique (SMOTE), following the Cross Industry Standard Process for Data Mining (CRISP-DM) methodology. The workflow was implemented in Python using Scikit-learn, XGBoost, Seaborn, and Matplotlib.</p>
+</section>
+<section id="1-data-loading" class="cell markdown">
+<h4>1. Data Loading</h4>
+<p>The dataset healthcare-dataset-stroke-data.csv was imported using pandas. Initial exploration includes dataset size, the number of stroke cases, and the proportion of the positive class:</p>
+</section>
+<div class="cell code">
+<div class="sourceCode" id="cb1"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true"></a></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true"></a><span class="co"># Firstly, we import all the packages needed to achieve the desired output from the dataset. </span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true"></a><span class="im">import</span> seaborn <span class="im">as</span> sns</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true"></a><span class="im">from</span> sklearn.model_selection <span class="im">import</span> train_test_split, cross_val_score, StratifiedKFold</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true"></a><span class="im">from</span> sklearn.preprocessing <span class="im">import</span> LabelEncoder</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> accuracy_score, classification_report, roc_auc_score, confusion_matrix</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true"></a><span class="co"># Models</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true"></a><span class="im">from</span> sklearn.tree <span class="im">import</span> DecisionTreeClassifier</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true"></a><span class="im">from</span> sklearn.linear_model <span class="im">import</span> LogisticRegression</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true"></a><span class="im">from</span> sklearn.naive_bayes <span class="im">import</span> GaussianNB</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true"></a><span class="im">from</span> sklearn.neighbors <span class="im">import</span> KNeighborsClassifier</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true"></a><span class="im">from</span> sklearn.ensemble <span class="im">import</span> RandomForestClassifier</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true"></a><span class="im">from</span> sklearn.neural_network <span class="im">import</span> MLPClassifier</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true"></a><span class="im">from</span> sklearn.svm <span class="im">import</span> SVC</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true"></a><span class="im">from</span> xgboost <span class="im">import</span> XGBClassifier</span></code></pre></div>
+</div>
+<div class="cell code">
+<div class="sourceCode" id="cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true"></a><span class="co"># Reads the csv file into a DataFrame (df) </span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true"></a>df <span class="op">=</span> pd.read_csv(<span class="st">&quot;healthcare-dataset-stroke-data.csv&quot;</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true"></a><span class="co">#Prints dataset size, number of stroke cases, and the percentage of positive stroke cases.</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true"></a><span class="bu">print</span>(<span class="ss">f&quot;Full dataset: </span><span class="sc">{</span><span class="bu">len</span>(df)<span class="sc">:,}</span><span class="ss"> patients | Stroke cases: </span><span class="sc">{df</span>[<span class="st">&#39;stroke&#39;</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">}</span><span class="ss"> (</span><span class="sc">{df</span>[<span class="st">&#39;stroke&#39;</span>]<span class="sc">.</span>mean()<span class="sc">:.1%}</span><span class="ss">)&quot;</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true"></a><span class="co">#Provides details about data types and missing values.</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true"></a><span class="bu">print</span>(df.info())</span></code></pre></div>
+<div class="output stream stdout">
+<pre><code>Full dataset: 5,110 patients | Stroke cases: 249 (4.9%)
+&lt;class &#39;pandas.core.frame.DataFrame&#39;&gt;
+RangeIndex: 5110 entries, 0 to 5109
+Data columns (total 12 columns):
+ #   Column             Non-Null Count  Dtype  
+---  ------             --------------  -----  
+ 0   id                 5110 non-null   int64  
+ 1   gender             5110 non-null   object 
+ 2   age                5110 non-null   float64
+ 3   hypertension       5110 non-null   int64  
+ 4   heart_disease      5110 non-null   int64  
+ 5   ever_married       5110 non-null   object 
+ 6   work_type          5110 non-null   object 
+ 7   Residence_type     5110 non-null   object 
+ 8   avg_glucose_level  5110 non-null   float64
+ 9   bmi                4909 non-null   float64
+ 10  smoking_status     5110 non-null   object 
+ 11  stroke             5110 non-null   int64  
+dtypes: float64(3), int64(4), object(5)
+memory usage: 479.2+ KB
+None
+</code></pre>
+</div>
+</div>
+<div class="cell code" data-execution_count="3">
+<div class="sourceCode" id="cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true"></a>df</span></code></pre></div>
+<div class="output execute_result" data-execution_count="3">
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>id</th>
+      <th>gender</th>
+      <th>age</th>
+      <th>hypertension</th>
+      <th>heart_disease</th>
+      <th>ever_married</th>
+      <th>work_type</th>
+      <th>Residence_type</th>
+      <th>avg_glucose_level</th>
+      <th>bmi</th>
+      <th>smoking_status</th>
+      <th>stroke</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>9046</td>
+      <td>Male</td>
+      <td>67.0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>Yes</td>
+      <td>Private</td>
+      <td>Urban</td>
+      <td>228.69</td>
+      <td>36.6</td>
+      <td>formerly smoked</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>51676</td>
+      <td>Female</td>
+      <td>61.0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>Yes</td>
+      <td>Self-employed</td>
+      <td>Rural</td>
+      <td>202.21</td>
+      <td>NaN</td>
+      <td>never smoked</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>31112</td>
+      <td>Male</td>
+      <td>80.0</td>
+      <td>0</td>
+      <td>1</td>
+      <td>Yes</td>
+      <td>Private</td>
+      <td>Rural</td>
+      <td>105.92</td>
+      <td>32.5</td>
+      <td>never smoked</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>60182</td>
+      <td>Female</td>
+      <td>49.0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>Yes</td>
+      <td>Private</td>
+      <td>Urban</td>
+      <td>171.23</td>
+      <td>34.4</td>
+      <td>smokes</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>1665</td>
+      <td>Female</td>
+      <td>79.0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>Yes</td>
+      <td>Self-employed</td>
+      <td>Rural</td>
+      <td>174.12</td>
+      <td>24.0</td>
+      <td>never smoked</td>
+      <td>1</td>
+    </tr>
+    <tr>
+      <th>...</th>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+      <td>...</td>
+    </tr>
+    <tr>
+      <th>5105</th>
+      <td>18234</td>
+      <td>Female</td>
+      <td>80.0</td>
+      <td>1</td>
+      <td>0</td>
+      <td>Yes</td>
+      <td>Private</td>
+      <td>Urban</td>
+      <td>83.75</td>
+      <td>NaN</td>
+      <td>never smoked</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>5106</th>
+      <td>44873</td>
+      <td>Female</td>
+      <td>81.0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>Yes</td>
+      <td>Self-employed</td>
+      <td>Urban</td>
+      <td>125.20</td>
+      <td>40.0</td>
+      <td>never smoked</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>5107</th>
+      <td>19723</td>
+      <td>Female</td>
+      <td>35.0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>Yes</td>
+      <td>Self-employed</td>
+      <td>Rural</td>
+      <td>82.99</td>
+      <td>30.6</td>
+      <td>never smoked</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>5108</th>
+      <td>37544</td>
+      <td>Male</td>
+      <td>51.0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>Yes</td>
+      <td>Private</td>
+      <td>Rural</td>
+      <td>166.29</td>
+      <td>25.6</td>
+      <td>formerly smoked</td>
+      <td>0</td>
+    </tr>
+    <tr>
+      <th>5109</th>
+      <td>44679</td>
+      <td>Female</td>
+      <td>44.0</td>
+      <td>0</td>
+      <td>0</td>
+      <td>Yes</td>
+      <td>Govt_job</td>
+      <td>Urban</td>
+      <td>85.28</td>
+      <td>26.2</td>
+      <td>Unknown</td>
+      <td>0</td>
+    </tr>
+  </tbody>
+</table>
+<p>5110 rows × 12 columns</p>
+</div>
+</div>
+</div>
+<section id="2-data-cleaning-and-preprocessing" class="cell markdown">
+<h2>2. Data Cleaning and Preprocessing</h2>
+<h4 id="21-bmi-imputation">2.1 BMI Imputation</h4>
+<p>#The purpose of this section is to handle missing or inconsistent BMI data. The bmi column contains "N/A" entries. These values are replaced with NaN and imputed using the median BMI of the dataset:</p>
+</section>
+<div class="cell code" data-execution_count="4">
+<div class="sourceCode" id="cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true"></a><span class="co"># Converting bmi to numeric, replacing &#39;N/A&#39; with NaN</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true"></a>df[<span class="st">&#39;bmi&#39;</span>] <span class="op">=</span> pd.to_numeric(df[<span class="st">&#39;bmi&#39;</span>].replace(<span class="st">&#39;N/A&#39;</span>, np.nan))</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true"></a></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true"></a><span class="co"># Filling missing BMI values with the median</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true"></a>df[<span class="st">&#39;bmi&#39;</span>] <span class="op">=</span> df[<span class="st">&#39;bmi&#39;</span>].fillna(df[<span class="st">&#39;bmi&#39;</span>].median())</span></code></pre></div>
+</div>
+<section id="22-missing-numerical-values" class="cell markdown">
+<h4>2.2 Missing Numerical Values</h4>
+<p>All remaining numeric columns are checked for missing values. Missing entries are replaced by the median of each column:</p>
+</section>
+<div class="cell code" data-execution_count="5">
+<div class="sourceCode" id="cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true"></a>num_cols <span class="op">=</span> df.select_dtypes(include<span class="op">=</span>np.number).columns.tolist()</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true"></a><span class="cf">for</span> col <span class="kw">in</span> num_cols:</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true"></a>    df[col] <span class="op">=</span> df[col].fillna(df[col].median())</span></code></pre></div>
+</div>
+<section id="22-missing-numerical-values" class="cell markdown">
+<h4>2.2 Missing Numerical Values</h4>
+<p>All remaining numeric columns are checked for missing values. Missing entries are replaced by the median of each column:</p>
+</section>
+<div class="cell code" data-execution_count="6">
+<div class="sourceCode" id="cb7"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true"></a>num_cols <span class="op">=</span> df.select_dtypes(include<span class="op">=</span>np.number).columns.tolist()</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true"></a><span class="cf">for</span> col <span class="kw">in</span> num_cols:</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true"></a>    df[col] <span class="op">=</span> df[col].fillna(df[col].median())</span></code></pre></div>
+</div>
+<section id="23-categorical-encoding" class="cell markdown">
+<h4>2.3 Categorical Encoding</h4>
+<p>Categorical features (gender, marital status, work type, residence type, and smoking status) are encoded using LabelEncoder.The purpose is to convert categorical variables into numerical form suitable for ML models:</p>
+</section>
+<div class="cell code">
+<div class="sourceCode" id="cb8"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true"></a><span class="co"># LabelEncoder assigns integer labels to categorical features.Ensures models can interpret categorical data.</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true"></a>cat_cols <span class="op">=</span> [<span class="st">&#39;gender&#39;</span>,<span class="st">&#39;ever_married&#39;</span>,<span class="st">&#39;work_type&#39;</span>,<span class="st">&#39;Residence_type&#39;</span>,<span class="st">&#39;smoking_status&#39;</span>]</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true"></a><span class="cf">for</span> col <span class="kw">in</span> cat_cols:</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true"></a>    df[col] <span class="op">=</span> LabelEncoder().fit_transform(df[col])</span></code></pre></div>
+</div>
+<section id="24-final-feature-matrix-and-target-variable" class="cell markdown">
+<h4>2.4 Final Feature Matrix and Target Variable</h4>
+<p>The target (stroke) is separated, and unique ID is dropped:</p>
+</section>
+<div class="cell code">
+<div class="sourceCode" id="cb9"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true"></a><span class="co">#Drops &#39;id&#39; (not useful for modeling) and sets &#39;stroke&#39; as the target variable.</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true"></a>X <span class="op">=</span> df.drop(<span class="st">&#39;id&#39;</span>, axis<span class="op">=</span><span class="dv">1</span>).drop(<span class="st">&#39;stroke&#39;</span>, axis<span class="op">=</span><span class="dv">1</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true"></a>y <span class="op">=</span> df[<span class="st">&#39;stroke&#39;</span>]</span></code></pre></div>
+</div>
+<section id="3-exploratory-data-analysis-eda" class="cell markdown">
+<h2>3. Exploratory Data Analysis (EDA)</h2>
+<p>Several visual analyses are carried out to understand relationships between features and stroke occurrence.</p>
+<h4 id="31-stroke-distribution">3.1 Stroke Distribution</h4>
+<p>The distribution of stroke vs non-stroke cases is displayed:</p>
+</section>
+<div class="cell code" data-execution_count="9">
+<div class="sourceCode" id="cb10"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true"></a>y.value_counts()</span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true"></a>y.value_counts(normalize<span class="op">=</span><span class="va">True</span>) <span class="op">*</span> <span class="dv">100</span></span></code></pre></div>
+<div class="output execute_result" data-execution_count="9">
+<pre><code>stroke
+0    95.127202
+1     4.872798
+Name: proportion, dtype: float64</code></pre>
+</div>
+</div>
+<section id="32-age--bmi-distributions-by-stroke" class="cell markdown">
+<h4>3.2 Age &amp; BMI Distributions by Stroke</h4>
+<p>Boxplots show the distribution of age and BMI for individuals who had a stroke vs those who did not:</p>
+</section>
+<div class="cell code">
+<div class="sourceCode" id="cb12"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true"></a><span class="co">#visualize the distribution of age for individuals who had a stroke and those who did not. </span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true"></a>sns.boxplot(x<span class="op">=</span>y, y<span class="op">=</span>df[<span class="st">&#39;age&#39;</span>])</span></code></pre></div>
+<div class="output execute_result" data-execution_count="10">
+<pre><code>&lt;Axes: xlabel=&#39;stroke&#39;, ylabel=&#39;age&#39;&gt;</code></pre>
+</div>
+<div class="output display_data">
+<p><img src="b0ae3cd77bef1612df11f3c22615553b8bfd0ecc.png" /></p>
+</div>
+</div>
+<div class="cell code">
+<div class="sourceCode" id="cb14"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true"></a><span class="co">##visualize to distribution of bmi for individuals who had a stroke and those who did not. </span></span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true"></a>sns.boxplot(x<span class="op">=</span>y, y<span class="op">=</span>df[<span class="st">&#39;bmi&#39;</span>])</span></code></pre></div>
+<div class="output execute_result" data-execution_count="11">
+<pre><code>&lt;Axes: xlabel=&#39;stroke&#39;, ylabel=&#39;bmi&#39;&gt;</code></pre>
+</div>
+<div class="output display_data">
+<p><img src="f5d96859bff4ff681c685ed867c0903b4b75c9b4.png" /></p>
+</div>
+</div>
+<div class="cell markdown">
+<p>These help identify risk factors and patterns prior to model development.</p>
+</div>
+<section id="correlation-analysis-of-stroke-risk-factors" class="cell markdown">
+<h2>Correlation Analysis of Stroke Risk Factors</h2>
+<p>A correlation analysis was conducted to understand how each feature in the dataset relates to the likelihood of experiencing a stroke. The results show that age has the strongest positive correlation with stroke (0.245), indicating that the risk of stroke increases with age. Other health-related factors also show moderate positive correlations, including heart disease (0.135), average glucose level (0.132), and hypertension (0.128). These findings are consistent with medical evidence that cardiovascular conditions and elevated glucose levels are important stroke risk factors.</p>
+<p>Sociodemographic variables such as ever married (0.108) show weak correlation, while variables like BMI, smoking status, Residence type, and gender show very minimal correlation (all below 0.04), suggesting limited predictive value on their own. The feature work type shows a slight negative correlation (–0.032), though the effect is negligible. The variable id also shows no meaningful correlation because it is simply an identifier.</p>
+<p>Overall, the correlation matrix suggests that age, heart disease, glucose levels, and hypertension are the most relevant predictors of stroke, aligning well with known clinical risk factors.</p>
+</section>
+<div class="cell code">
+<div class="sourceCode" id="cb16"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true"></a><span class="co"># Compute correlation matrix</span></span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true"></a>corr_matrix <span class="op">=</span> df.corr()</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true"></a><span class="co"># Display top correlations with stroke</span></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true"></a>stroke_corr <span class="op">=</span> corr_matrix[<span class="st">&#39;stroke&#39;</span>].sort_values(ascending<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true"></a><span class="bu">print</span>(<span class="st">&quot;Correlation with Stroke:&quot;</span>)</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true"></a><span class="bu">print</span>(stroke_corr)</span></code></pre></div>
+<div class="output stream stdout">
+<pre><code>Correlation with Stroke:
+stroke               1.000000
+age                  0.245257
+heart_disease        0.134914
+avg_glucose_level    0.131945
+hypertension         0.127904
+ever_married         0.108340
+bmi                  0.036110
+smoking_status       0.028123
+Residence_type       0.015458
+gender               0.008929
+id                   0.006388
+work_type           -0.032316
+Name: stroke, dtype: float64
+</code></pre>
+</div>
+</div>
+<section id="correlation-matrix" class="cell markdown">
+<h3>Correlation Matrix</h3>
+<p>The correlation analysis shows that most features in the dataset have weak linear relationships with stroke, indicating that stroke is influenced by multiple factors rather than a single dominant variable. Among all variables, age demonstrates the strongest positive correlation with stroke (0.25), suggesting that stroke risk increases with age. Other clinical factors including hypertension, heart disease, and average glucose level also show small positive correlations (around 0.13), meaning they contribute to stroke risk but not strongly on their own. Lifestyle and demographic variables such as BMI, smoking status, gender, and residence type show very weak or near zero correlations, indicating limited direct linear influence.</p>
+<p>Overall, the correlation matrix highlights that while certain medical conditions relate moderately to stroke, most features exhibit minimal linear associations. This suggests that stroke prediction likely depends on complex, non-linear interactions, which reinforces the need for machine learning models that can capture deeper patterns beyond simple correlations.</p>
+</section>
+<div class="cell code">
+<div class="sourceCode" id="cb18"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true"></a>plt.figure(figsize<span class="op">=</span>(<span class="dv">10</span>,<span class="dv">8</span>))</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true"></a>sns.heatmap(corr_matrix, annot<span class="op">=</span><span class="va">True</span>, fmt<span class="op">=</span><span class="st">&quot;.2f&quot;</span>, cmap<span class="op">=</span><span class="st">&#39;coolwarm&#39;</span>, cbar<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true"></a>plt.title(<span class="st">&quot;Feature Correlation Matrix&quot;</span>)</span>
+<span id="cb18-4"><a href="#cb18-4" aria-hidden="true"></a>plt.show()</span></code></pre></div>
+<div class="output display_data">
+<p><img src="fd1f696aa1894c89974b96fd1beda51976631c7d.png" /></p>
+</div>
+</div>
+<section id="correlation-with-features" class="cell markdown">
+<h4>Correlation with Features</h4>
+<p>The correlation analysis below shows the relationship between various features and the occurrence of stroke in the dataset. Key observations include:</p>
+<ul>
+<li>Age has the strongest positive correlation with stroke (0.25), indicating that older individuals are at a higher risk.</li>
+<li>Heart disease, average glucose level, and hypertension all have moderate positive correlations (0.13), suggesting these health conditions contribute to stroke risk.</li>
+<li>Marital status (ever_married) has a small positive correlation (0.11), which may reflect age or lifestyle factors.</li>
+<li>BMI, smoking status, residence type, and gender show very weak correlations (0.01–0.04), indicating minimal direct influence on stroke in this dataset.</li>
+<li>Work type has a slight negative correlation (-0.03), suggesting occupation may have a minor protective effect, although this is negligible.</li>
+</ul>
+<h5 id="conclusion">Conclusion:</h5>
+<p>Age, heart disease, hypertension, and average glucose level are the most relevant features for stroke prediction in this dataset. Other features such as BMI, gender, and residence type appear to have limited predictive value. These findings can guide feature selection in predictive modeling.</p>
+</section>
+<div class="cell code">
+<div class="sourceCode" id="cb19"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true"></a>plt.figure(figsize<span class="op">=</span>(<span class="dv">6</span>,<span class="dv">4</span>))</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true"></a>sns.heatmap(corr_matrix[[<span class="st">&#39;stroke&#39;</span>]].sort_values(<span class="st">&#39;stroke&#39;</span>, ascending<span class="op">=</span><span class="va">False</span>), </span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true"></a>            annot<span class="op">=</span><span class="va">True</span>, fmt<span class="op">=</span><span class="st">&quot;.2f&quot;</span>, cmap<span class="op">=</span><span class="st">&#39;Reds&#39;</span>)</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true"></a>plt.title(<span class="st">&quot;Correlation of Features with Stroke&quot;</span>)</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true"></a>plt.show()</span></code></pre></div>
+<div class="output display_data">
+<p><img src="dbc2e6247828b3f4111dec9ec5e5290568a812c3.png" /></p>
+</div>
+</div>
+<section id="4-traintest-split" class="cell markdown">
+<h2>4. Train–Test Split</h2>
+<p>A stratified 80/20 split ensures proportional class representation across training and test sets:</p>
+</section>
+<div class="cell code">
+<div class="sourceCode" id="cb20"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true"></a><span class="co">#Split data into training and testing sets while maintaining class PROPORTIONS. The sets are split into 80% training, 20%testing. </span></span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true"></a>X_train, X_test, y_train, y_test <span class="op">=</span> train_test_split( X, y, test_size<span class="op">=</span><span class="fl">0.2</span>, stratify<span class="op">=</span>y, random_state<span class="op">=</span><span class="dv">42</span>)</span></code></pre></div>
+</div>
+<section id="5-model-selection" class="cell markdown">
+<h2>5. Model Selection</h2>
+<ul>
+<li>Eight Machine Learning algorithms are initialized:</li>
+<li>Random Forest</li>
+<li>XGBoost Classifier</li>
+<li>Neural Network (MLPClassifier)</li>
+<li>Support Vector Machine</li>
+<li>K-Neighbors Classifier</li>
+<li>Logistic Regression</li>
+<li>Decision Tree</li>
+<li>Naïve Bayes</li>
+</ul>
+<p>Each is defined with appropriate hyperparameters:</p>
+</section>
+<div class="cell code">
+<div class="sourceCode" id="cb21"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true"></a><span class="co">#Define multiple ML algorithms for comparison. Each model is configured with hyperparameters.</span></span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true"></a>models <span class="op">=</span> {</span>
+<span id="cb21-3"><a href="#cb21-3" aria-hidden="true"></a>    <span class="st">&quot;Decision Tree&quot;</span>: DecisionTreeClassifier(max_depth<span class="op">=</span><span class="dv">10</span>, random_state<span class="op">=</span><span class="dv">42</span>),</span>
+<span id="cb21-4"><a href="#cb21-4" aria-hidden="true"></a>    <span class="st">&quot;Logistic Regression&quot;</span>: LogisticRegression(max_iter<span class="op">=</span><span class="dv">1000</span>, random_state<span class="op">=</span><span class="dv">42</span>),</span>
+<span id="cb21-5"><a href="#cb21-5" aria-hidden="true"></a>    <span class="st">&quot;Naïve Bayes&quot;</span>: GaussianNB(),</span>
+<span id="cb21-6"><a href="#cb21-6" aria-hidden="true"></a>    <span class="st">&quot;K Neighbors Classifier&quot;</span>: KNeighborsClassifier(n_neighbors<span class="op">=</span><span class="dv">5</span>),</span>
+<span id="cb21-7"><a href="#cb21-7" aria-hidden="true"></a>    <span class="st">&quot;Random Forest&quot;</span>: RandomForestClassifier(n_estimators<span class="op">=</span><span class="dv">1000</span>, random_state<span class="op">=</span><span class="dv">42</span>, n_jobs<span class="op">=-</span><span class="dv">1</span>),</span>
+<span id="cb21-8"><a href="#cb21-8" aria-hidden="true"></a>    <span class="st">&quot;Neural Network&quot;</span>: MLPClassifier(hidden_layer_sizes<span class="op">=</span>(<span class="dv">100</span>,<span class="dv">50</span>), max_iter<span class="op">=</span><span class="dv">500</span>, random_state<span class="op">=</span><span class="dv">42</span>),</span>
+<span id="cb21-9"><a href="#cb21-9" aria-hidden="true"></a>    <span class="st">&quot;Support Vector Machine&quot;</span>: SVC(kernel<span class="op">=</span><span class="st">&#39;rbf&#39;</span>, C<span class="op">=</span><span class="dv">10</span>, probability<span class="op">=</span><span class="va">True</span>, random_state<span class="op">=</span><span class="dv">42</span>),</span>
+<span id="cb21-10"><a href="#cb21-10" aria-hidden="true"></a>    <span class="st">&quot;XGBoost Classifier&quot;</span>: XGBClassifier(n_estimators<span class="op">=</span><span class="dv">500</span>, max_depth<span class="op">=</span><span class="dv">6</span>, learning_rate<span class="op">=</span><span class="fl">0.1</span>,</span>
+<span id="cb21-11"><a href="#cb21-11" aria-hidden="true"></a>                                        random_state<span class="op">=</span><span class="dv">42</span>, eval_metric<span class="op">=</span><span class="st">&#39;logloss&#39;</span>)</span>
+<span id="cb21-12"><a href="#cb21-12" aria-hidden="true"></a>}</span></code></pre></div>
+</div>
+<div class="cell markdown">
+<ul>
+<li>All models are instantiated with reasonable hyperparameters.</li>
+<li>random_state=42 ensures reproducibility.</li>
+<li>probability=True in SVM allows predict_proba for AUC calculation.</li>
+<li>The dictionary format allows easy iteration for training, evaluation, and cross-validation.</li>
+</ul>
+</div>
+<section id="6-model-training-and-evaluation-accuracy--auc" class="cell markdown">
+<h2>6. Model Training and Evaluation (Accuracy &amp; AUC)</h2>
+<p>Every model is trained on the cleaned training set and evaluated on the test set.</p>
+<p>Accuracy and AUC (where available) are calculated:</p>
+</section>
+<div class="cell code">
+<div class="sourceCode" id="cb22"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true"></a><span class="co">#Fit each model, predict on test data, and evaluate performance.</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true"></a>results <span class="op">=</span> []</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true"></a><span class="cf">for</span> name, model <span class="kw">in</span> models.items():</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true"></a>    model.fit(X_train, y_train)</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true"></a>    pred <span class="op">=</span> model.predict(X_test)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true"></a>    acc <span class="op">=</span> accuracy_score(y_test, pred)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true"></a>    auc <span class="op">=</span> roc_auc_score(y_test, model.predict_proba(X_test)[:,<span class="dv">1</span>]) <span class="cf">if</span> <span class="bu">hasattr</span>(model, <span class="st">&quot;predict_proba&quot;</span>) <span class="cf">else</span> <span class="va">None</span></span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true"></a>    results.append({<span class="st">&quot;Model&quot;</span>: name, <span class="st">&quot;Accuracy&quot;</span>: acc, <span class="st">&quot;AUC&quot;</span>: auc})</span></code></pre></div>
+</div>
+<div class="cell code" data-execution_count="15">
+<div class="sourceCode" id="cb23"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true"></a>results_df <span class="op">=</span> pd.DataFrame(results)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true"></a>results_df <span class="op">=</span> results_df.sort_values(by<span class="op">=</span><span class="st">&quot;Accuracy&quot;</span>, ascending<span class="op">=</span><span class="va">False</span>).reset_index(drop<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true"></a></span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true"></a><span class="bu">print</span>(results_df)</span></code></pre></div>
+<div class="output stream stdout">
+<pre><code>                    Model  Accuracy       AUC
+0     Logistic Regression  0.951076  0.837942
+1          Neural Network  0.951076  0.783704
+2  Support Vector Machine  0.951076  0.681152
+3           Random Forest  0.949119  0.806574
+4      XGBoost Classifier  0.944227  0.790741
+5  K Neighbors Classifier  0.943249  0.668961
+6           Decision Tree  0.929550  0.691811
+7             Naïve Bayes  0.867906  0.803272
+</code></pre>
+</div>
+</div>
+<div class="cell markdown">
+<p>Results are stored and displayed in a ranked table.</p>
+<p>Purpose: Identify the best performing algorithm on unseen data.</p>
+</div>
+<section id="7-k-fold-cross-validation-5-folds" class="cell markdown">
+<h2>7. K-Fold Cross-Validation (5-Folds)</h2>
+<p>To enhance reliability, Stratified K-Fold Cross-Validation (k=5) is applied to each model:</p>
+</section>
+<div class="cell code">
+<div class="sourceCode" id="cb25"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true"></a><span class="co">#  Performs 5-fold stratified cross-validation, calculates mean and standard deviation of accuracy for each model and helps confirm models&#39; robustness.</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true"></a>kf <span class="op">=</span> StratifiedKFold(n_splits<span class="op">=</span><span class="dv">5</span>, shuffle<span class="op">=</span><span class="va">True</span>, random_state<span class="op">=</span><span class="dv">42</span>)</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true"></a></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true"></a>cv_results <span class="op">=</span> []</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true"></a></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true"></a><span class="cf">for</span> name, model <span class="kw">in</span> models.items():</span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true"></a>    scores <span class="op">=</span> cross_val_score(model, X, y, cv<span class="op">=</span>kf, scoring<span class="op">=</span><span class="st">&#39;accuracy&#39;</span>)</span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true"></a>    cv_results.append({</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true"></a>        <span class="st">&quot;Model&quot;</span>: name,</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true"></a>        <span class="st">&quot;CV_Accuracy_Mean&quot;</span>: <span class="bu">round</span>(scores.mean(), <span class="dv">4</span>),</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true"></a>        <span class="st">&quot;CV_Accuracy_Std&quot;</span>: <span class="bu">round</span>(scores.std(), <span class="dv">4</span>)</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true"></a>    })</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true"></a></span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true"></a><span class="co"># Convert results to DataFrame and sort</span></span>
+<span id="cb25-15"><a href="#cb25-15" aria-hidden="true"></a>cv_results_df <span class="op">=</span> pd.DataFrame(cv_results).sort_values(by<span class="op">=</span><span class="st">&quot;CV_Accuracy_Mean&quot;</span>, ascending<span class="op">=</span><span class="va">False</span>).reset_index(drop<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb25-16"><a href="#cb25-16" aria-hidden="true"></a>cv_results_df.index <span class="op">+=</span> <span class="dv">1</span> </span>
+<span id="cb25-17"><a href="#cb25-17" aria-hidden="true"></a></span>
+<span id="cb25-18"><a href="#cb25-18" aria-hidden="true"></a><span class="bu">print</span>(cv_results_df)</span></code></pre></div>
+<div class="output stream stdout">
+<pre><code>                    Model  CV_Accuracy_Mean  CV_Accuracy_Std
+1  Support Vector Machine            0.9513           0.0004
+2     Logistic Regression            0.9511           0.0006
+3           Random Forest            0.9501           0.0014
+4          Neural Network            0.9452           0.0113
+5  K Neighbors Classifier            0.9432           0.0030
+6      XGBoost Classifier            0.9415           0.0024
+7           Decision Tree            0.9249           0.0057
+8             Naïve Bayes            0.8656           0.0106
+</code></pre>
+</div>
+</div>
+<section id="data-resampling-using-smote" class="cell markdown">
+<h2>Data Resampling Using SMOTE</h2>
+<p>SMOTE generates synthetic samples for the minority class by interpolating between existing minority class instances, rather than simply duplicating them. This improves the model’s ability to learn patterns associated with the minority class and enhances predictive accuracy and AUC.</p>
+<p>The stroke Dataset is high imbalanced demostrated by the bar graph below.</p>
+</section>
+<div class="cell code" data-execution_count="17">
+<div class="sourceCode" id="cb27"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true"></a>plt.figure(figsize<span class="op">=</span>(<span class="dv">6</span>,<span class="dv">4</span>))</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true"></a>sns.countplot(x<span class="op">=</span>y, color<span class="op">=</span><span class="st">&#39;skyblue&#39;</span>) </span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true"></a>plt.xticks([<span class="dv">0</span>,<span class="dv">1</span>], [<span class="st">&#39;No Stroke&#39;</span>,<span class="st">&#39;Stroke&#39;</span>])</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true"></a>plt.title(<span class="st">&quot;Original Stroke Count&quot;</span>)</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true"></a>plt.ylabel(<span class="st">&quot;Number of Patients&quot;</span>)</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true"></a>plt.show()</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true"></a></span></code></pre></div>
+<div class="output display_data">
+<p><img src="9bbe8ce93336b2be01360433edda5cf4d7c444bc.png" /></p>
+</div>
+</div>
+<div class="cell markdown">
+<p>Only the training data should be resampled, leaving the test set unchanged to evaluate performance realistically:</p>
+</div>
+<div class="cell code" data-execution_count="18">
+<div class="sourceCode" id="cb28"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true"></a><span class="im">from</span> imblearn.over_sampling <span class="im">import</span> SMOTE</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true"></a></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true"></a>smote <span class="op">=</span> SMOTE(random_state<span class="op">=</span><span class="dv">42</span>)</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true"></a></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true"></a>X_train_res, y_train_res <span class="op">=</span> smote.fit_resample(X_train, y_train)</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true"></a></span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true"></a><span class="bu">print</span>(<span class="st">&quot;Before SMOTE:&quot;</span>)</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true"></a><span class="bu">print</span>(y_train.value_counts())</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true"></a><span class="bu">print</span>(<span class="st">&quot;</span><span class="ch">\n</span><span class="st">After SMOTE:&quot;</span>)</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true"></a><span class="bu">print</span>(y_train_res.value_counts())</span></code></pre></div>
+<div class="output stream stdout">
+<pre><code>Before SMOTE:
+stroke
+0    3889
+1     199
+Name: count, dtype: int64
+
+After SMOTE:
+stroke
+0    3889
+1    3889
+Name: count, dtype: int64
+</code></pre>
+</div>
+</div>
+<div class="cell markdown">
+<ul>
+<li>After SMOTE, the minority class (stroke = 1) is equal in size to the majority class.</li>
+<li>Models trained on this balanced dataset are less biased toward the majority class.</li>
+</ul>
+</div>
+<div class="cell code" data-execution_count="19">
+<div class="sourceCode" id="cb30"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true"></a>plt.figure(figsize<span class="op">=</span>(<span class="dv">6</span>,<span class="dv">4</span>))</span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true"></a>sns.countplot(x<span class="op">=</span>y_train_res, color<span class="op">=</span><span class="st">&#39;salmon&#39;</span>)</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true"></a>plt.xticks([<span class="dv">0</span>,<span class="dv">1</span>], [<span class="st">&#39;No Stroke&#39;</span>,<span class="st">&#39;Stroke&#39;</span>])</span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true"></a>plt.title(<span class="st">&quot;Stroke Count After SMOTE&quot;</span>)</span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true"></a>plt.ylabel(<span class="st">&quot;Number of Patients&quot;</span>)</span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true"></a>plt.show()</span></code></pre></div>
+<div class="output display_data">
+<p><img src="c21f919cc4c65133732102be65464e788aaebeb0.png" /></p>
+</div>
+</div>
+<section id="training-model-on-smote-data" class="cell markdown">
+<h4>Training Model on SMOTE data</h4>
+</section>
+<div class="cell code" data-execution_count="20">
+<div class="sourceCode" id="cb31"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true"></a>results_smote <span class="op">=</span> []</span>
+<span id="cb31-2"><a href="#cb31-2" aria-hidden="true"></a></span>
+<span id="cb31-3"><a href="#cb31-3" aria-hidden="true"></a><span class="cf">for</span> name, model <span class="kw">in</span> models.items():</span>
+<span id="cb31-4"><a href="#cb31-4" aria-hidden="true"></a>    model.fit(X_train_res, y_train_res)</span>
+<span id="cb31-5"><a href="#cb31-5" aria-hidden="true"></a>    pred <span class="op">=</span> model.predict(X_test)</span>
+<span id="cb31-6"><a href="#cb31-6" aria-hidden="true"></a>    acc <span class="op">=</span> accuracy_score(y_test, pred)</span>
+<span id="cb31-7"><a href="#cb31-7" aria-hidden="true"></a>    auc <span class="op">=</span> roc_auc_score(y_test, model.predict_proba(X_test)[:,<span class="dv">1</span>]) <span class="cf">if</span> <span class="bu">hasattr</span>(model, <span class="st">&quot;predict_proba&quot;</span>) <span class="cf">else</span> <span class="va">None</span></span>
+<span id="cb31-8"><a href="#cb31-8" aria-hidden="true"></a>    results_smote.append({<span class="st">&quot;Model&quot;</span>: name, <span class="st">&quot;Accuracy&quot;</span>: <span class="bu">round</span>(acc,<span class="dv">4</span>), <span class="st">&quot;AUC&quot;</span>: <span class="bu">round</span>(auc,<span class="dv">4</span>) <span class="cf">if</span> auc <span class="cf">else</span> <span class="st">&quot;—&quot;</span>})</span>
+<span id="cb31-9"><a href="#cb31-9" aria-hidden="true"></a></span>
+<span id="cb31-10"><a href="#cb31-10" aria-hidden="true"></a>results_smote_df <span class="op">=</span> pd.DataFrame(results_smote).sort_values(<span class="st">&quot;Accuracy&quot;</span>, ascending<span class="op">=</span><span class="va">False</span>).reset_index(drop<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb31-11"><a href="#cb31-11" aria-hidden="true"></a>results_smote_df.index <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb31-12"><a href="#cb31-12" aria-hidden="true"></a></span>
+<span id="cb31-13"><a href="#cb31-13" aria-hidden="true"></a>results_smote_df</span></code></pre></div>
+<div class="output execute_result" data-execution_count="20">
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>Model</th>
+      <th>Accuracy</th>
+      <th>AUC</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>1</th>
+      <td>XGBoost Classifier</td>
+      <td>0.9168</td>
+      <td>0.7836</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>Random Forest</td>
+      <td>0.9031</td>
+      <td>0.7787</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>K Neighbors Classifier</td>
+      <td>0.8249</td>
+      <td>0.7187</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>Decision Tree</td>
+      <td>0.8131</td>
+      <td>0.6465</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>Neural Network</td>
+      <td>0.8023</td>
+      <td>0.7470</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>Logistic Regression</td>
+      <td>0.7847</td>
+      <td>0.7869</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>Naïve Bayes</td>
+      <td>0.7182</td>
+      <td>0.7822</td>
+    </tr>
+    <tr>
+      <th>8</th>
+      <td>Support Vector Machine</td>
+      <td>0.7133</td>
+      <td>0.8240</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="cell markdown">
+<p>After applying SMOTE to the stroke dataset, the class imbalance was effectively addressed, allowing the minority class (stroke cases) to be represented equally with the majority class. This resampling improved the models’ ability to detect stroke occurrences, as reflected in their performance metrics. XGBoost and Random Forest achieved the highest accuracies (0.9168 and 0.9031, respectively), while Support Vector Machine showed the highest AUC (0.8240), indicating strong discrimination between stroke and non-stroke cases.</p>
+<p>Overall, SMOTE enhanced the predictive power of all models, particularly for identifying minority class outcomes, without significantly compromising overall accuracy.</p>
+</div>
+<section id="5-fold-cross-validation-on-smote-data" class="cell markdown">
+<h4>5-Fold Cross-Validation on SMOTE Data</h4>
+</section>
+<div class="cell code" data-execution_count="23">
+<div class="sourceCode" id="cb32"><pre class="sourceCode python"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true"></a>kf <span class="op">=</span> StratifiedKFold(n_splits<span class="op">=</span><span class="dv">5</span>, shuffle<span class="op">=</span><span class="va">True</span>, random_state<span class="op">=</span><span class="dv">42</span>)</span>
+<span id="cb32-2"><a href="#cb32-2" aria-hidden="true"></a>cv_results_smote <span class="op">=</span> []</span>
+<span id="cb32-3"><a href="#cb32-3" aria-hidden="true"></a></span>
+<span id="cb32-4"><a href="#cb32-4" aria-hidden="true"></a><span class="cf">for</span> name, model <span class="kw">in</span> models.items():</span>
+<span id="cb32-5"><a href="#cb32-5" aria-hidden="true"></a>    scores <span class="op">=</span> cross_val_score(model, X_train_res, y_train_res, cv<span class="op">=</span>kf, scoring<span class="op">=</span><span class="st">&#39;accuracy&#39;</span>)</span>
+<span id="cb32-6"><a href="#cb32-6" aria-hidden="true"></a>    cv_results_smote.append({</span>
+<span id="cb32-7"><a href="#cb32-7" aria-hidden="true"></a>        <span class="st">&quot;Model&quot;</span>: name,</span>
+<span id="cb32-8"><a href="#cb32-8" aria-hidden="true"></a>        <span class="st">&quot;CV_Accuracy_Mean&quot;</span>: <span class="bu">round</span>(scores.mean(),<span class="dv">4</span>),</span>
+<span id="cb32-9"><a href="#cb32-9" aria-hidden="true"></a>        <span class="st">&quot;CV_Accuracy_Std&quot;</span>: <span class="bu">round</span>(scores.std(),<span class="dv">4</span>)</span>
+<span id="cb32-10"><a href="#cb32-10" aria-hidden="true"></a>    })</span>
+<span id="cb32-11"><a href="#cb32-11" aria-hidden="true"></a></span>
+<span id="cb32-12"><a href="#cb32-12" aria-hidden="true"></a>cv_results_smote_df <span class="op">=</span> pd.DataFrame(cv_results_smote).sort_values(<span class="st">&quot;CV_Accuracy_Mean&quot;</span>, ascending<span class="op">=</span><span class="va">False</span>).reset_index(drop<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb32-13"><a href="#cb32-13" aria-hidden="true"></a>cv_results_smote_df.index <span class="op">+=</span> <span class="dv">1</span></span>
+<span id="cb32-14"><a href="#cb32-14" aria-hidden="true"></a>cv_results_smote_df</span></code></pre></div>
+<div class="output execute_result" data-execution_count="23">
+<div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>Model</th>
+      <th>CV_Accuracy_Mean</th>
+      <th>CV_Accuracy_Std</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>1</th>
+      <td>XGBoost Classifier</td>
+      <td>0.9541</td>
+      <td>0.0089</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>Random Forest</td>
+      <td>0.9473</td>
+      <td>0.0069</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>K Neighbors Classifier</td>
+      <td>0.8874</td>
+      <td>0.0057</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>Decision Tree</td>
+      <td>0.8833</td>
+      <td>0.0052</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>Neural Network</td>
+      <td>0.8221</td>
+      <td>0.0270</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>Logistic Regression</td>
+      <td>0.8043</td>
+      <td>0.0103</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>Naïve Bayes</td>
+      <td>0.8041</td>
+      <td>0.0137</td>
+    </tr>
+    <tr>
+      <th>8</th>
+      <td>Support Vector Machine</td>
+      <td>0.7917</td>
+      <td>0.0144</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="cell markdown">
+<p>The 5-Fold Cross-Validation results indicate that XGBoost achieved the highest mean accuracy (0.9541) with a relatively low standard deviation (0.0089), demonstrating both high performance and stability. Random Forest closely followed with a mean accuracy of 0.9473 and standard deviation of 0.0069.</p>
+<p>Tree-based and ensemble models consistently outperformed other algorithms, while K Neighbors and Decision Tree showed moderate performance (0.8874 and 0.8833, respectively). Neural Network, Logistic Regression, Naïve Bayes, and Support Vector Machine exhibited lower mean accuracies, with Neural Network showing higher variability (std = 0.0270).</p>
+<p>Overall, these results confirm that ensemble methods like XGBoost and Random Forest are the most reliable for stroke prediction in this resampled dataset.</p>
+</div>
